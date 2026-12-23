@@ -126,7 +126,7 @@ td.n{text-align:right;font-weight:700;white-space:nowrap}
       <div class="prog"><i id="kProg" style="width:0"></i></div>
       <div class="s"><span id="kMeta"></span> · <button class="meta-edit" onclick="toggleMeta()">editar meta</button></div>
       <div class="s" id="kLiq" style="margin-top:8px;color:#fff;font-weight:600"></div>
-      <div class="inline" id="metaBox" style="display:none"><input type="number" id="metaIn" min="0" step="100" placeholder="Meta em R$"><button class="btn pri" onclick="saveMeta()">OK</button></div>
+      <div class="inline" id="metaBox" style="display:none"><input type="number" id="metaIn" min="0" step="100" placeholder="Meta de lucro em R$"><button class="btn pri" onclick="saveMeta()">OK</button></div>
     </div>
     <div class="card kpi"><div class="l">Vendas aprovadas</div><div class="v" id="kVen">0</div><div class="s" id="kTic">Ticket médio R$ 0</div></div>
     <div class="card kpi"><div class="l">Conversão em oferta adicional</div><div class="v" id="kBump">0%</div><div class="s" id="kBumpS">bump, VIP ou trimestral</div></div>
@@ -189,7 +189,7 @@ td.n{text-align:right;font-weight:700;white-space:nowrap}
   <div class="f">
     <label>Dia 1 da campanha<input type="date" id="cDia1"></label>
     <label>Duração (dias)<input type="number" id="cDur" min="1" max="60"></label>
-    <label class="full">Meta de faturamento (R$)<input type="number" id="cMeta" min="0" step="100"></label>
+    <label class="full">Meta de lucro a dividir (R$)<input type="number" id="cMeta" min="0" step="100"></label>
     <label>Custos do desafio (R$)<input type="number" id="cCus" min="0" step="50"></label>
     <label>Nossa fatia (%)<input type="number" id="cFat" min="0" max="100"></label>
   </div>
@@ -210,6 +210,8 @@ if(hashK){SS('ov_token',hashK);history.replaceState(null,'',location.pathname)}
 const TOKEN=LS('ov_token')||'';
 let cfg=Object.assign({dia1:'2026-12-18',dur:14,meta:14000,custos:2300,fatia:60},LS('ov_cfg')||{});
 if(!LS('ov_cfg_v2')){cfg.meta=14000;cfg.custos=cfg.custos||2300;cfg.fatia=cfg.fatia||60;SS('ov_cfg',cfg);SS('ov_cfg_v2',1)}
+if(!LS('ov_cfg_v3')){cfg.metaLucro=10000;cfg.custos=2260;cfg.fatia=60;SS('ov_cfg',cfg);SS('ov_cfg_v3',1)}
+cfg.metaLucro=cfg.metaLucro||10000;cfg.meta=cfg.metaLucro+cfg.custos;
 let manual=LS('ov_manual')||[];
 let trafego=LS('ov_trafego')||{};
 let sampleOn=LS('ov_sample');if(sampleOn===null)sampleOn=!TOKEN;
@@ -314,9 +316,9 @@ function render(){
   document.getElementById('kFat').textContent=brl(fat);
   const pm=cfg.meta?fatAll/cfg.meta*100:0;
   document.getElementById('kProg').style.width=Math.min(100,pm)+'%';
-  document.getElementById('kMeta').textContent=`${pct(pm)} da meta de ${brl(cfg.meta)} (campanha toda)`;
-  const liq=Math.max(0,fatAll-cfg.custos)*cfg.fatia/100;const liqProj=Math.max(0,projecao-cfg.custos)*cfg.fatia/100;
-  document.getElementById('kLiq').innerHTML=`Líquido nosso (${cfg.fatia}%): ${brl(liq)} <span style="color:#C9B8F0;font-weight:400">· projeção ${brl(liqProj)}</span>`;
+  document.getElementById('kMeta').textContent=`${pct(pm)} da receita necessária para a meta de lucro (${brl(cfg.meta)})`;
+  const lucro=fatAll-cfg.custos;const liq=Math.max(0,lucro)*cfg.fatia/100;const gus=Math.max(0,lucro)*(100-cfg.fatia)/100;const pl=cfg.metaLucro?Math.max(0,lucro)/cfg.metaLucro*100:0;const faltaL=Math.max(0,cfg.metaLucro-lucro);
+  document.getElementById('kLiq').innerHTML=`Lucro a dividir: ${brl(Math.max(0,lucro))} (${pct(pl)} da meta de lucro de ${brl(cfg.metaLucro)})<br>Rafael (${cfg.fatia}%): ${brl(liq)} · Gustavo (${100-cfg.fatia}%): ${brl(gus)}<br><span style="color:#C9B8F0;font-weight:400">${faltaL>0?'Faltam '+brl(faltaL)+' de lucro':'Meta de lucro batida 🎉'} · custos do desafio ${brl(cfg.custos)}</span>`;
   document.getElementById('kVen').textContent=ap.length;
   document.getElementById('kTic').textContent='Ticket médio '+brl(ap.length?fat/ap.length:0);
   document.getElementById('kBump').textContent=pct(ing.length?add.length/ing.length*100:0);
@@ -426,11 +428,11 @@ function delRow(id){if(!confirm('Excluir este lançamento?'))return;manual=manua
 function closeM(id){document.getElementById(id).classList.remove('on')}
 
 /* ===== Meta, tráfego, config ===== */
-function toggleMeta(){const b=document.getElementById('metaBox');b.style.display=b.style.display==='none'?'flex':'none';document.getElementById('metaIn').value=cfg.meta}
-function saveMeta(){const v=+document.getElementById('metaIn').value;if(v>0){cfg.meta=v;SS('ov_cfg',cfg);toggleMeta();render()}}
+function toggleMeta(){const b=document.getElementById('metaBox');b.style.display=b.style.display==='none'?'flex':'none';document.getElementById('metaIn').value=cfg.metaLucro}
+function saveMeta(){const v=+document.getElementById('metaIn').value;if(v>0){cfg.metaLucro=v;cfg.meta=v+cfg.custos;SS('ov_cfg',cfg);toggleMeta();render()}}
 function saveInv(){const v=+document.getElementById('invIn').value;if(!(v>=0))return;const d=document.getElementById('fPer').value==='date'&&document.getElementById('fDate').value||hoje();trafego[d]=v;SS('ov_trafego',trafego);document.getElementById('invIn').value='';render();toast(`Gasto de ${brl(v)} lançado em ${d.slice(8)}/${d.slice(5,7)}`)}
-function openCfg(){document.getElementById('cDia1').value=cfg.dia1;document.getElementById('cDur').value=cfg.dur;document.getElementById('cMeta').value=cfg.meta;document.getElementById('cCus').value=cfg.custos;document.getElementById('cFat').value=cfg.fatia;document.getElementById('mCfg').classList.add('on')}
-function saveCfg(){cfg.dia1=document.getElementById('cDia1').value||cfg.dia1;cfg.dur=+document.getElementById('cDur').value||14;cfg.meta=+document.getElementById('cMeta').value||cfg.meta;cfg.custos=+document.getElementById('cCus').value||0;cfg.fatia=+document.getElementById('cFat').value||60;SS('ov_cfg',cfg);if(sampleOn)sample=sampleData();closeM('mCfg');render()}
+function openCfg(){document.getElementById('cDia1').value=cfg.dia1;document.getElementById('cDur').value=cfg.dur;document.getElementById('cMeta').value=cfg.metaLucro;document.getElementById('cCus').value=cfg.custos;document.getElementById('cFat').value=cfg.fatia;document.getElementById('mCfg').classList.add('on')}
+function saveCfg(){cfg.dia1=document.getElementById('cDia1').value||cfg.dia1;cfg.dur=+document.getElementById('cDur').value||14;cfg.metaLucro=+document.getElementById('cMeta').value||cfg.metaLucro;cfg.custos=+document.getElementById('cCus').value||0;cfg.meta=cfg.metaLucro+cfg.custos;cfg.fatia=+document.getElementById('cFat').value||60;SS('ov_cfg',cfg);if(sampleOn)sample=sampleData();closeM('mCfg');render()}
 function wipeManual(){if(!confirm('Apagar TODOS os lançamentos manuais deste aparelho? As vendas do sistema não são afetadas.'))return;manual=[];SS('ov_manual',manual);closeM('mCfg');render();toast('Lançamentos manuais apagados')}
 
 /* ===== CSV ===== */
